@@ -9,7 +9,7 @@ const DOMAIN_PORT = 9090;
 const ports = process.env.RAILWAY_ENVIRONMENT ? [...new Set([PORT, DOMAIN_PORT])] : [PORT];
 
 for (const port of ports) {
-  app.listen(port, () => console.log(`🌐 Veb-sayt: http://localhost:${port}`));
+  app.listen(port, () => console.log(`🌐 Veb-sayt:bg-production-fdbba932.up.railway.app`));
 }
 
 if (process.env.BOT_TOKEN) {

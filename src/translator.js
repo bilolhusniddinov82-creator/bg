@@ -26,6 +26,18 @@ async function libreTranslate(text, source, target) {
   };
 }
 
+// MyMemory ba'zan HTML-kodlangan belgilar qaytaradi: "do&#39;stim" → "do'stim"
+function decodeEntities(str) {
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+  return str.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+    if (e[0] === '#') {
+      const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+    }
+    return named[e.toLowerCase()] ?? m;
+  });
+}
+
 async function myMemoryRequest(text, source, target) {
   const url = new URL('https://api.mymemory.translated.net/get');
   url.searchParams.set('q', text);
@@ -54,7 +66,7 @@ async function myMemoryTranslate(text, source, target) {
   // Matn allaqachon maqsad tilida bo'lsa, tarjima bo'sh keladi
   if (!data.translatedText && src === target) return { text, source: src, provider: 'MyMemory' };
   if (!data.translatedText) throw new Error('MyMemory bo‘sh javob qaytardi');
-  return { text: data.translatedText, source: src, provider: 'MyMemory' };
+  return { text: decodeEntities(data.translatedText), source: src, provider: 'MyMemory' };
 }
 
 /**
