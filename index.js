@@ -2,11 +2,15 @@ require('dotenv').config();
 const app = require('./src/server');
 const { createBot } = require('./src/bot');
 
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
+// Railway'da public domen 9090-portga ulangan. Railway bergan PORT boshqa bo'lsa,
+// ikkala portda ham tinglaymiz — domen sozlamasi qanday bo'lmasin sayt ochiladi.
+const DOMAIN_PORT = 9090;
+const ports = process.env.RAILWAY_ENVIRONMENT ? [...new Set([PORT, DOMAIN_PORT])] : [PORT];
 
-app.listen(PORT, () => {
-  console.log(`🌐 Veb-sayt: http://localhost:${PORT}`);
-});
+for (const port of ports) {
+  app.listen(port, () => console.log(`🌐 Veb-sayt: http://localhost:${port}`));
+}
 
 if (process.env.BOT_TOKEN) {
   const bot = createBot(process.env.BOT_TOKEN);
