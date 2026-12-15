@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Translator Bot</title>
+  <style>
+    :root { --bg:#f4f6fb; --card:#fff; --text:#1d2333; --muted:#6b7385; --accent:#2f6fed; --border:#dfe3ec; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+    main { max-width: 960px; margin: 48px auto; padding: 0 20px; }
+    h1 { margin:0 0 6px; font-size: 28px; }
+    p.sub { margin:0 0 28px; color:var(--muted); }
+    .bar { display:flex; gap:12px; align-items:center; margin-bottom:12px; }
+    select { flex:1; padding:10px 12px; border:1px solid var(--border); border-radius:10px; font-size:15px; background:#fff; }
+    .swap { border:1px solid var(--border); background:#fff; border-radius:10px; width:44px; height:42px; font-size:18px; cursor:pointer; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    textarea, .out { width:100%; min-height:200px; padding:14px; border:1px solid var(--border); border-radius:12px; font-size:16px; line-height:1.5; background:var(--card); resize:vertical; font-family:inherit; }
+    .out { white-space:pre-wrap; }
+    .out.empty { color:var(--muted); }
+    .meta { display:flex; justify-content:space-between; color:var(--muted); font-size:13px; margin-top:8px; }
+    .err { color:#c0392b; }
+    @media (max-width: 700px) { .grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🌍 Translator Bot</h1>
+  <p class="sub">Matnni yozing — tarjima real vaqtda chiqadi.</p>
+
+  <div class="bar">
+    <select id="source"><option value="auto">🔍 Tilni aniqlash</option></select>
+    <button class="swap" id="swap" title="Tillarni almashtirish">⇄</button>
+    <select id="target"></select>
+  </div>
+
+  <div class="grid">
+    <div>
+      <textarea id="input" maxlength="500" placeholder="Matn kiriting..."></textarea>
+      <div class="meta"><span id="count">0 / 500</span></div>
+    </div>
+    <div>
+      <div class="out empty" id="output">Tarjima shu yerda chiqadi</div>
+      <div class="meta"><span id="status"></span><span id="provider"></span></div>
+    </div>
+  </div>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const source = $('source'), target = $('target'), input = $('input'), output = $('output');
+  let timer, requestId = 0;
+
+  fetch('/api/languages').then(r => r.json()).then(langs => {
+    for (const [code, l] of Object.entries(langs)) {
+      source.add(new Option(`${l.flag} ${l.name}`, code));
+      target.add(new Option(`${l.flag} ${l.name}`, code));
+    }
+    target.value = 'uz';
+  });
+
+  async function run() {
+    const text = input.value.trim();
+    $('count').textContent = `${input.value.length} / 500`;
+    if (!text) { output.textContent = 'Tarjima shu yerda chiqadi'; output.className = 'out empty'; $('status').textContent = ''; $('provider').textContent = ''; return; }
+
+    const id = ++requestId;
+    $('status').textContent = 'Tarjima qilinmoqda...';
+    $('status').className = '';
+    try {
+      const res = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, source: source.value, target: target.value }),
+      });
+      const data = await res.json();
+      if (id !== requestId) return; // eskirgan javob
+      if (!res.ok) throw new Error(data.error);
+      output.textContent = data.translatedText;
+      output.className = 'out';
+      $('status').textContent = source.value === 'auto' ? `Aniqlangan til: ${data.source}` : '';
+      $('provider').textContent = `API: ${data.provider}`;
+    } catch (e) {
+      if (id !== requestId) return;
+      $('status').textContent = '❌ ' + e.message;
+      $('status').className = 'err';
+    }
+  }
+
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(run, 500); };
+  input.addEventListener('input', schedule);
+  source.addEventListener('change', run);
+  target.addEventListener('change', run);
+  $('swap').addEventListener('click', () => {
+    if (source.value === 'auto') return;
+    [source.value, target.value] = [target.value, source.value];
+    if (output.className === 'out') input.value = output.textContent;
+    run();
+  });
+</script>
+</body>
+</html>
